@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Busur Media Pembelajaran.</title>
+<style>
+:root{--bg1:#0f4c75;--bg2:#36a5b4;--panel:rgba(255,255,255,0.12);--muted:#b6e0ea}
+html,body{height:100%;margin:0;font-family:Segoe UI, Roboto, Arial, sans-serif;background:linear-gradient(135deg,var(--bg1),var(--bg2));color:#e8f7fb}
+.wrap{max-width:1200px;margin:18px auto;padding:12px;display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;justify-content:center}
+#controls{width:360px;background:var(--panel);padding:16px;border-radius:12px;backdrop-filter:blur(6px);box-shadow:0 8px 24px rgba(0,0,0,0.25)}
+h1{margin:4px 0 14px;text-align:center;font-size:1.4rem}
+#progress-text{color:var(--muted);text-align:center;margin-bottom:6px}
+#progress-container{height:12px;background:rgba(255,255,255,0.12);border-radius:10px;overflow:hidden;margin-bottom:12px}
+#progress-bar{height:12px;width:0;background:#66ff99;transition:width .35s}
+.modes{display:flex;gap:8px;margin-bottom:10px}
+.modes button{flex:1;padding:10px;border-radius:8px;border:none;background:#007bff;color:white;font-weight:700;cursor:pointer}
+.modes button.active{box-shadow:0 0 0 3px rgba(0,123,255,0.18);background:#0056b3}
+.half{flex:1}
+h2{background:rgba(0,0,0,0.18);padding:10px;border-radius:8px;text-align:center;margin:8px 0}
+.muted{color:var(--muted);font-size:0.95rem}
+#canvas-wrap{position:relative;border-radius:12px;box-shadow:0 8px 25px rgba(0,0,0,0.25);background:rgba(255,255,255,0.98);padding:12px}
+canvas{display:block;border-radius:10px;touch-action:none;user-select:none;max-width:100%}
+#floating-controls{position:absolute;top:18px;right:18px;display:flex;flex-direction:column;gap:6px;z-index:40}
+.float-btn{background:rgba(0,0,0,0.45);border:none;color:white;padding:8px;border-radius:8px;font-size:16px;cursor:pointer}
+.float-btn:active{transform:translateY(1px)}
+.control-row{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}
+.small{padding:8px;border-radius:8px;border:none;background:#e0f7ff;color:#00334d;font-weight:700;cursor:pointer}
+.select{padding:8px;border-radius:8px;border:none;background:rgba(255,255,255,0.06);color:#fff}
+#explain{font-size:0.95rem;color:var(--muted);margin-top:12px}
+.badge{display:inline-block;padding:4px 8px;border-radius:8px;background:rgba(0,0,0,0.18);font-weight:700}
+.key{font-weight:800;color:#ffd6a5}
+.instructions{background:rgba(0,0,0,0.06);padding:8px;border-radius:8px;margin-top:8px;color:#00334d}
+.legend{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.legend div{padding:6px 10px;border-radius:6px;background:rgba(0,0,0,0.06);color:#00334d}
+#scoreBoard{background:rgba(0,0,0,0.18);padding:8px;border-radius:8px;margin-top:8px;text-align:center}
+#feedback{margin-top:8px;font-size:0.95rem;line-height:1.4}
+.correct{color:#66ff99;font-weight:700}
+.incorrect{color:#ff6666;font-weight:700}
+
+/* panel kesimpulan */
+#panelKesimpulan{background:rgba(255,255,255,0.03);padding:10px;margin-top:10px;border-radius:8px;max-height:160px;overflow:auto}
+.kesimp-item{background:rgba(0,0,0,0.06);margin:6px 0;padding:8px;border-radius:6px;color:#001f2e}
+
+/* small screens */
+@media(max-width:900px){
+  #controls{width:95vw}
+  #canvas-wrap{width:95vw}
+  canvas{width:95vw;height:auto}
+}
+
+/* mobile-mode adjustments */
+body.mobile #controls{width:100%;}
+body.mobile .wrap{flex-direction:column;align-items:center}
+</style>
+</head>
+<body>
+<h1>Busur Media Pembelajaran.</h1>
+<div class="wrap">
+  <div id="controls">
+    <div id="progress-text">Progres Latihan: 0%</div>
+    <div id="progress-container"><div id="progress-bar"></div></div>
+
+    <div id="scoreBoard">Skor: <span id="score">0</span> poin</div>
+
+    <div class="modes">
+      <button id="btn-free-mode" class="active">Mode Bebas</button>
+      <button id="btn-tutorial">Mode Latihan</button>
+    </div>
+
+    <h2>Sudut: <span id="angleDisplay">—</span>°</h2>
+    <div class="control-row">
+      <button id="btn-show" class="small">Kunci & Lihat Sudut</button>
+      <button id="btn-toggle-guides" class="small">Toggle Garis</button>
+    </div>
+
+    <div class="control-row">
+      <input type="file" id="imgUpload" accept="image/*" />
+      <button id="btn-clear-bg" class="small">Hapus</button>
+    </div>
+
+    <div class="control-row">
+      <button id="addBusur" class="small">Tambah Busur</button>
+      <button id="removeBusur" class="small">Hapus Busur</button>
+      <select id="busurSelect" class="select"></select>
+    </div>
+
+    <!-- preset-row only visible in Mode Latihan -->
+    <div class="control-row" id="preset-row" style="display:none">
+      <button id="preset1" class="small">Part 1 (2 busur)</button>
+      <button id="preset2" class="small">Part 2 (8 sudut)</button>
+    </div>
+
+    <div id="tutorial-section" style="margin-top:12px; display:none">
+      <h3 style="margin:6px 0 4px">Panduan Latihan</h3>
+      <div id="instructions" class="muted instructions"></div>
+      <div id="quiz-section" style="margin-top:10px"></div>
+      <div id="feedback"></div>
+      <div style="margin-top:10px;">
+        <strong>Daftar Kesimpulan (disimpan)</strong>
+        <div id="panelKesimpulan"></div>
+        <div style="margin-top:6px;">
+          <button id="clearKesimpulan" class="small">Hapus Semua Kesimpulan</button>
+          <button id="exportKesimpulan" class="small">Export JSON</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="explain" class="muted">Seret pusat (biru muda) untuk memindahkan busur. Seret handle merah/hijau untuk mengubah sisi sudut. Pilih busur berbeda dari dropdown untuk mengatur busur lain. Gunakan tombol ⟲ ⟳ ＋ － untuk memutar & zoom semua busur aktif.</div>
+
+    <div class="legend">
+      <div>🔴 Handle A</div><div>🟢 Handle B</div><div style="background:#55bfff;color:#00334d;padding:6px 10px;border-radius:6px">Pusat Busur</div>
+    </div>
+  </div>
+
+  <div id="canvas-wrap">
+    <div id="floating-controls">
+      <button class="float-btn" id="rotateLeft">⟲</button>
+      <button class="float-btn" id="rotateRight">⟳</button>
+      <button class="float-btn" id="zoomIn">＋</button>
+      <button class="float-btn" id="zoomOut">－</button>
+    </div>
+    <canvas id="myCanvas" width="900" height="600"></canvas>
+  </div>
+</div>
+
+<script>
+/* -------------------- Global UI & state -------------------- */
+const canvas = document.getElementById('myCanvas');
+const ctx = canvas.getContext('2d');
+
+const btnFreeMode = document.getElementById('btn-free-mode');
+const btnTutorial = document.getElementById('btn-tutorial');
+const angleDisplay = document.getElementById('angleDisplay');
+const progressBar = document.getElementById('progress-bar');
+const progressText = document.getElementById('progress-text');
+const instructions = document.getElementById('instructions');
+const quizSection = document.getElementById('quiz-section');
+const btnShow = document.getElementById('btn-show');
+const rotateLeft = document.getElementById('rotateLeft');
+const rotateRight = document.getElementById('rotateRight');
+const zoomIn = document.getElementById('zoomIn');
+const zoomOut = document.getElementById('zoomOut');
+const imgUpload = document.getElementById('imgUpload');
+const btnClearBg = document.getElementById('btn-clear-bg');
+const addBusurBtn = document.getElementById('addBusur');
+const removeBusurBtn = document.getElementById('removeBusur');
+const busurSelect = document.getElementById('busurSelect');
+const preset1 = document.getElementById('preset1');
+const preset2 = document.getElementById('preset2');
+const btnToggleGuides = document.getElementById('btn-toggle-guides');
+const tutorialSection = document.getElementById('tutorial-section');
+const presetRow = document.getElementById('preset-row');
+const panelKesimpulan = document.getElementById('panelKesimpulan');
+const clearKesimpulanBtn = document.getElementById('clearKesimpulan');
+const exportKesimpulanBtn = document.getElementById('exportKesimpulan');
+
+let currentMode = 'free'; // default free per request
+let mobileMode = false;
+let tutorialStep = 1;
+let scenario = null;
+let bgImage = null;
+let showAngle = false;
+let showGuides = true;
+
+/* scoring & feedback */
+let score = 0;
+const scoreElem = document.getElementById('score') || (()=>null)(); // score element created earlier, safe-get
+
+// Instead of score element reference failing, re-get it:
+const scoreBoardEl = document.querySelector('#scoreBoard span') || null;
+function addScore(pts){ score += pts; if(scoreBoardEl) scoreBoardEl.textContent = score; }
+function giveFeedback(text, ok=true){ const f = document.getElementById('feedback'); if(f) f.innerHTML = `<span class="${ok?'correct':'incorrect'}">${text}</span>`; }
+function showExplanation(type){
+  if(type==='vertical') giveFeedback('Penjelasan: Sudut bersebrangan (vertikal) — saat dua garis berpotongan, sudut yang saling bersebrangan sama besar.', true);
+  else if(type==='corresponding') giveFeedback('Penjelasan: Sudut bersesuaian (corresponding) — pada garis sejajar yang dipotong transversal, sudut di posisi yang sama relatif terhadap garis sejajar dan transversal adalah sama.', true);
+  else giveFeedback('Penjelasan standar tidak tersedia.', false);
+}
+
+/* -------------------- Kesimpulan storage -------------------- */
+const K_KEY = 'busur_kesimpulan_v1';
+function loadKesimpulan(){ const j = localStorage.getItem(K_KEY); return j?JSON.parse(j):[]; }
+function saveKesimpulan(arr){ localStorage.setItem(K_KEY, JSON.stringify(arr)); renderKesimpulan(); }
+function addKesimpulan(obj){
+  const arr = loadKesimpulan();
+  arr.push(obj);
+  saveKesimpulan(arr);
+}
+function clearKesimpulan(){ localStorage.removeItem(K_KEY); renderKesimpulan(); }
+function exportKesimpulan(){ const arr = loadKesimpulan(); const data = JSON.stringify(arr, null, 2); const blob = new Blob([data],{type:'application/json'}); const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='kesimpulan.json'; a.click(); URL.revokeObjectURL(url); }
+
+function renderKesimpulan(){
+  const arr = loadKesimpulan();
+  panelKesimpulan.innerHTML = '';
+  if(arr.length === 0) panelKesimpulan.innerHTML = '<div style="color:#b6e0ea">Belum ada kesimpulan tersimpan.</div>';
+  arr.forEach((k,i)=>{ const d = document.createElement('div'); d.className='kesimp-item'; d.innerHTML = `<strong>${k.part}</strong> — ${k.title}<div style="font-size:0.9em;color:#dff1f7;margin-top:6px">${k.summary}</div>`; panelKesimpulan.appendChild(d); });
+}
+
+/* wire kesimpulan buttons */
+clearKesimpulanBtn.onclick = ()=>{ if(confirm('Hapus semua kesimpulan tersimpan?')) clearKesimpulan(); };
+exportKesimpulanBtn.onclick = exportKesimpulan;
+
+/* -------------------- Busur model -------------------- */
+class Busur {
+  constructor(x,y,r=100,label='∠?'){
+    this.center = {x,y};
+    this.baseRadius = r;
+    this.scale = 1;
+    this.rotation = 0;
+    this.hA = Math.PI*0.0;
+    this.hB = Math.PI*-0.5;
+    this.visible = true;
+    this.name = label;
+  }
+  getRadius(){ return this.baseRadius * this.scale; }
+  getHandlePosA(){ const R=this.getRadius(); return { x:this.center.x + Math.cos(this.hA + this.rotation)*R, y:this.center.y + Math.sin(this.hA + this.rotation)*R }; }
+  getHandlePosB(){ const R=this.getRadius(); return { x:this.center.x + Math.cos(this.hB + this.rotation)*R, y:this.center.y + Math.sin(this.hB + this.rotation)*R }; }
+  setHandleFromPos(which,pos){ const dx=pos.x-this.center.x, dy=pos.y-this.center.y; const ang=Math.atan2(dy,dx)-this.rotation; if(which==='A') this.hA=ang; else this.hB=ang; }
+  angleBetween(){ const a=this.hA + this.rotation, b=this.hB + this.rotation; let d=Math.abs(a-b); if(d > Math.PI) d = 2*Math.PI - d; return d * 180/Math.PI; }
+  getAngles(){
+    let a = (this.hA + this.rotation) % (2*Math.PI); if(a<0) a+=2*Math.PI;
+    let b = (this.hB + this.rotation) % (2*Math.PI); if(b<0) b+=2*Math.PI;
+    let diff = Math.abs(a-b);
+    if(diff > Math.PI){ if(a > b) b += 2*Math.PI; else a += 2*Math.PI; }
+    if(a > b){ const t=a; a=b; b=t; }
+    return {start:a, end:b, mid:(a+b)/2};
+  }
+}
+
+/* -------------------- State -------------- */
+let busurs = [ new Busur(320,220,110,'∠1') ]; // default single busur
+let activeIndex = 0;
+let dragging = null;
+
+/* -------------------- Helpers -------------- */
+function toCanvasPoint(evt){
+  const r = canvas.getBoundingClientRect();
+  return { x:(evt.clientX - r.left) * (canvas.width / r.width), y:(evt.clientY - r.top) * (canvas.height / r.height) };
+}
+function near(p,q,th=12){ return Math.hypot(p.x-q.x,p.y-q.y) < th; }
+function clamp(x,a,b){ return Math.max(a,Math.min(b,x)); }
+
+/* -------------------- Drawing -------------- */
+function drawAll(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  if(bgImage){
+    const iw=bgImage.width, ih=bgImage.height, cw=canvas.width, ch=canvas.height;
+    const ratio=Math.min(cw/iw,ch/ih); const w=iw*ratio, h=ih*ratio, ox=(cw-w)/2, oy=(ch-h)/2;
+    ctx.drawImage(bgImage, ox, oy, w, h);
+  } else { ctx.fillStyle = '#fff'; ctx.fillRect(0,0,canvas.width,canvas.height); }
+
+  if(currentMode === 'tutorial') drawTutorialBackground();
+  else drawGrid();
+
+  if(showGuides) drawScenarioLines();
+
+  busurs.forEach((b, idx)=>{ if(b.visible) drawBusur(b, idx===activeIndex); });
+
+  angleDisplay.textContent = (showAngle && busurs[activeIndex]) ? busurs[activeIndex].angleBetween().toFixed(1) : '—';
+}
+
+function drawGrid(){
+  ctx.save(); ctx.strokeStyle='rgba(0,0,0,0.05)'; for(let x=0;x<canvas.width;x+=40){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,canvas.height); ctx.stroke(); } for(let y=0;y<canvas.height;y+=40){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvas.width,y); ctx.stroke(); } ctx.restore();
+}
+function drawTutorialBackground(){ ctx.save(); ctx.fillStyle='rgba(240,248,255,0.04)'; ctx.fillRect(0,0,canvas.width,canvas.height); ctx.restore(); }
+
+function drawBusur(b, isActive){
+  const c = b.center, R = b.getRadius();
+  ctx.save();
+  ctx.beginPath(); ctx.arc(c.x,c.y,R,0,Math.PI*2); ctx.fillStyle='rgba(255,210,100,0.06)'; ctx.fill();
+  ctx.strokeStyle='rgba(200,120,30,0.8)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(c.x,c.y,R,0,Math.PI*2); ctx.stroke();
+  ctx.restore();
+
+  const A = b.getHandlePosA(), B = b.getHandlePosB();
+  ctx.beginPath(); ctx.moveTo(c.x,c.y); ctx.lineTo(A.x,A.y); ctx.moveTo(c.x,c.y); ctx.lineTo(B.x,B.y);
+  ctx.strokeStyle='rgba(30,30,30,0.9)'; ctx.lineWidth=2; ctx.stroke();
+
+  drawHandle(A,'#ff6666'); drawHandle(B,'#33cc33'); drawHandle(c,'#55bfff',7);
+
+  if(isActive){ ctx.beginPath(); ctx.arc(c.x,c.y, R+8, 0, Math.PI*2); ctx.strokeStyle='rgba(0,120,255,0.12)'; ctx.lineWidth=6; ctx.stroke(); }
+
+  drawAngleArc(b);
+}
+function drawHandle(p,color,r=8){ ctx.beginPath(); ctx.arc(p.x,p.y,r,0,Math.PI*2); ctx.fillStyle=color; ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke(); }
+
+function drawAngleArc(b){
+  const c = b.center;
+  const R = b.getRadius();
+  const arcR = Math.max(20, R*0.5);
+  const angs = b.getAngles();
+  let start = angs.start, end = angs.end;
+  ctx.beginPath();
+  ctx.strokeStyle = 'rgba(60,130,220,0.95)';
+  ctx.lineWidth = 4;
+  ctx.arc(c.x, c.y, arcR, start, end, false);
+  ctx.stroke();
+  const sx = c.x + Math.cos(start) * arcR;
+  const sy = c.y + Math.sin(start) * arcR;
+  const ex = c.x + Math.cos(end) * arcR;
+  const ey = c.y + Math.sin(end) * arcR;
+  ctx.beginPath(); ctx.arc(sx, sy, 4, 0, Math.PI*2); ctx.fillStyle='rgba(60,130,220,0.95)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(ex, ey, 4, 0, Math.PI*2); ctx.fillStyle='rgba(60,130,220,0.95)'; ctx.fill();
+  const mid = angs.mid;
+  const labelR = arcR + 14;
+  const lx = c.x + Math.cos(mid) * labelR;
+  const ly = c.y + Math.sin(mid) * labelR;
+  ctx.save(); ctx.font = 'bold 14px Arial'; ctx.fillStyle = '#00334d'; ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 4; ctx.strokeText(b.name, lx, ly); ctx.fillText(b.name, lx, ly); ctx.restore();
+  const angDeg = b.angleBetween().toFixed(1) + '°';
+  const numR = arcR + 34;
+  const nx = c.x + Math.cos(mid) * numR;
+  const ny = c.y + Math.sin(mid) * numR;
+  ctx.save(); ctx.font = '13px Arial'; ctx.fillStyle = '#222'; ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 3; ctx.strokeText(angDeg, nx, ny); ctx.fillText(angDeg, nx, ny); ctx.restore();
+}
+
+/* -------------------- Interaction -------------- */
+canvas.addEventListener('pointerdown', (e)=>{
+  const p = toCanvasPoint(e);
+  dragging = null;
+  for(let i = busurs.length - 1; i >= 0; i--){
+    const b = busurs[i]; if(!b.visible) continue;
+    const A = b.getHandlePosA(), B = b.getHandlePosB();
+    if(near(p, b.center, 12)){ dragging = {type:'center', idx:i, offset:{x:p.x - b.center.x, y:p.y - b.center.y}}; activeIndex = i; updateBusurSelect(); break; }
+    else if(near(p, A, 12)){ dragging = {type:'A', idx:i}; activeIndex = i; updateBusurSelect(); break; }
+    else if(near(p, B, 12)){ dragging = {type:'B', idx:i}; activeIndex = i; updateBusurSelect(); break; }
+  }
+  showAngle = false; drawAll();
+});
+canvas.addEventListener('pointermove', (e)=>{
+  if(!dragging) return;
+  const p = toCanvasPoint(e); const b = busurs[dragging.idx];
+  if(dragging.type === 'center'){ b.center.x = p.x - dragging.offset.x; b.center.y = p.y - dragging.offset.y; } else { b.setHandleFromPos(dragging.type, p); }
+  drawAll();
+});
+canvas.addEventListener('pointerup', ()=>{ dragging = null; });
+canvas.addEventListener('pointercancel', ()=>{ dragging = null; });
+
+/* -------------------- Controls -------------- */
+rotateLeft.onclick = ()=>{ busurs.forEach(b=>b.rotation += -0.08); drawAll(); };
+rotateRight.onclick = ()=>{ busurs.forEach(b=>b.rotation += 0.08); drawAll(); };
+zoomIn.onclick = ()=>{ busurs.forEach(b=>b.scale = clamp(b.scale * 1.05, 0.3, 3)); drawAll(); };
+zoomOut.onclick = ()=>{ busurs.forEach(b=>b.scale = clamp(b.scale * 0.95, 0.3, 3)); drawAll(); };
+btnShow.onclick = ()=>{ showAngle = true; drawAll(); };
+btnToggleGuides.onclick = ()=>{ showGuides = !showGuides; drawAll(); };
+
+addBusurBtn.onclick = ()=>{
+  const b = new Busur(200 + busurs.length * 40, 200, 90, `∠${busurs.length+1}`);
+  busurs.push(b); activeIndex = busurs.length - 1; rebuildBusurSelect(); drawAll();
+};
+removeBusurBtn.onclick = ()=>{
+  if(busurs.length > 1){ busurs.splice(activeIndex, 1); activeIndex = clamp(activeIndex - 1, 0, busurs.length - 1); rebuildBusurSelect(); drawAll(); }
+};
+
+busurSelect.onchange = ()=>{ activeIndex = parseInt(busurSelect.value); drawAll(); };
+function rebuildBusurSelect(){ busurSelect.innerHTML = ''; busurs.forEach((b,i)=>{ const opt = document.createElement('option'); opt.value = i; opt.textContent = b.name; if(i===activeIndex) opt.selected = true; busurSelect.appendChild(opt); }); }
+function updateBusurSelect(){ rebuildBusurSelect(); }
+rebuildBusurSelect();
+
+/* Background */
+imgUpload.addEventListener('change', (e)=>{
+  const f = e.target.files[0]; if(!f) return;
+  const url = URL.createObjectURL(f); const im = new Image();
+  im.onload = ()=>{ bgImage = im; drawAll(); URL.revokeObjectURL(url); };
+  im.src = url;
+});
+btnClearBg.onclick = ()=>{ bgImage = null; imgUpload.value = ''; drawAll(); };
+
+/* -------------------- Presets & scenarios -------------- */
+function lineIntersection(L1, L2){
+  const x1=L1.a.x, y1=L1.a.y, x2=L1.b.x, y2=L1.b.y;
+  const x3=L2.a.x, y3=L2.a.y, x4=L2.b.x, y4=L2.b.y;
+  const denom = (x1-x2)*(y3-y4) - (y1-y2)*(x3-x4);
+  if(Math.abs(denom) < 1e-6) return {x:NaN, y:NaN};
+  const px = ((x1*y2 - y1*x2)*(x3-x4) - (x1-x2)*(x3*y4 - y3*x4)) / denom;
+  const py = ((x1*y2 - y1*x2)*(y3-y4) - (y1-y2)*(x3*y4 - y3*x4)) / denom;
+  return {x:px, y:py};
+}
+
+/* Part 1: two parallels horizontal + transversal -> intersections A & B (simpler) */
+function presetPart1(){
+  scenario = { type:'part1', lines:[], intersections:[], labels:[] , questions:[] };
+  const y1 = 200, y2 = 320;
+  scenario.lines.push({a:{x:40,y:y1}, b:{x:860,y:y1}}); // L1
+  scenario.lines.push({a:{x:40,y:y2}, b:{x:860,y:y2}}); // L2
+  scenario.lines.push({a:{x:120,y:120}, b:{x:760,y:420}}); // transversal
+  const I1 = lineIntersection(scenario.lines[0], scenario.lines[2]);
+  const I2 = lineIntersection(scenario.lines[1], scenario.lines[2]);
+  scenario.intersections = [I1, I2];
+  scenario.labels = ['A','B'];
+  // create two busurs (one per intersection), initial handles aligned to lines
+  const b1 = new Busur(I1.x,I1.y,70,'∠A'); const b2 = new Busur(I2.x,I2.y,70,'∠B');
+  // set handles approximately to match two rays (we'll set hA/hB relative to rotation)
+  // For b1, set hA=0 (right), hB=transversal angle
+  const transAng = Math.atan2(420-120,760-120); // slope of transversal used above
+  b1.hA = 0; b1.hB = transAng;
+  b2.hA = 0; b2.hB = transAng;
+  busurs = [b1,b2];
+  activeIndex = 0; rebuildBusurSelect();
+  currentMode = 'tutorial'; tutorialSection.style.display='block'; presetRow.style.display='flex';
+  tutorialStep = 1;
+  // questions for part1 (guided)
+  scenario.questions = [
+    {id:1, text:'Ukur sudut pada titik A (∠A). Apakah nilainya (pilih range):', type:'multiple', options:['0-30','30-60','60-90','>90'], answerIndex:null},
+    {id:2, text:'Ukur sudut pada titik B (∠B). Apakah nilainya (pilih range):', type:'multiple', options:['0-30','30-60','60-90','>90'], answerIndex:null},
+    {id:3, text:'Apakah ∠A dan ∠B sama besar?', type:'boolean', answer:null},
+    {id:4, text:'Simpulkan hubungan: apakah ∠A dan ∠B merupakan sudut bersesuaian (corresponding) atau bersebrangan? (pilih)', type:'choice', options:['Corresponding','Vertikal/Bersebrangan'], answerIndex:null},
+    {id:5, text:'Catat kesimpulan singkat (teks) lalu simpan sebagai kesimpulan.', type:'text', answerText:''}
+  ];
+  resetQuizState(); updateTutorialUI(); drawAll();
+}
+
+/* Part 2: model with 8 angles (two parallel horizontals + transversal) corresponding to image */
+function presetPart2(){
+  scenario = { type:'part2', lines:[], intersections:[], labels:[], questions:[] };
+  const y1 = 180, y2 = 360;
+  // horizontal lines
+  scenario.lines.push({a:{x:40,y:y1}, b:{x:860,y:y1}});
+  scenario.lines.push({a:{x:40,y:y2}, b:{x:860,y:y2}});
+  // transversal m slanted
+  const cx = 260, cy = 260; const len = 1200;
+  const theta = -Math.PI/6; // -30 degrees
+  const tx = Math.cos(theta), ty = Math.sin(theta);
+  scenario.lines.push({ a:{x:cx - tx*len, y:cy - ty*len}, b:{x:cx + tx*len, y:cy + ty*len} });
+  // intersections
+  const Itop = lineIntersection(scenario.lines[0], scenario.lines[2]);
+  const Ibot = lineIntersection(scenario.lines[1], scenario.lines[2]);
+  scenario.intersections = [Itop, Ibot];
+  // labels 1..8 according to typical placement:
+  // at top intersection: angles 1 (top-left),2 (top-right),3 (bottom-right),4 (bottom-left)
+  // at bottom: 5 (top-left),6 (top-right),7 (bottom-right),8 (bottom-left)
+  scenario.labels = ['1','2','3','4','5','6','7','8'];
+  // create 8 busurs placed on both centers but with handles set to ray angles
+  const alpha = 0; // horizontal right
+  const beta = theta; // transversal direction angle (rightwards along transversal)
+  // helper to create sector busurs for center and pair of ray angles
+  function createSectorBusurs(center, alpha, beta, baseLabelStart){
+    // normalize
+    let a = alpha % (2*Math.PI); if(a<0) a+=2*Math.PI;
+    let b = beta % (2*Math.PI); if(b<0) b+=2*Math.PI;
+    // sectors: [a,b], [b,a+pi], [a+pi,b+pi], [b+pi,a]
+    const sectors = [
+      {hA:a, hB:b},
+      {hA:b, hB:a+Math.PI},
+      {hA:a+Math.PI, hB:b+Math.PI},
+      {hA:b+Math.PI, hB:a}
+    ];
+    const arr=[];
+    for(let i=0;i<4;i++){
+      const lbl = String(baseLabelStart + i);
+      const bu = new Busur(center.x, center.y, 60, lbl);
+      bu.hA = sectors[i].hA;
+      bu.hB = sectors[i].hB;
+      arr.push(bu);
+    }
+    return arr;
+  }
+  const topBusurs = createSectorBusurs(Itop, alpha, beta, 1); // 1..4
+  const botBusurs = createSectorBusurs(Ibot, alpha, beta, 5); // 5..8
+  busurs = [...topBusurs, ...botBusurs];
+  // ensure names are '1'..'8'
+  busurs.forEach((b,i)=>b.name = String(i+1));
+  activeIndex = 0; rebuildBusurSelect();
+  currentMode='tutorial'; tutorialSection.style.display='block'; presetRow.style.display='flex';
+  tutorialStep = 1;
+  // questions for part2 (guided to reach the table conclusions)
+  scenario.questions = [
+    { id:1, q:'Pilih jawaban: "Sudut-sudut luar" adalah:', type:'select', options:['∠1,∠2,∠7,∠8','∠3,∠4,∠5,∠6','∠1,∠5,∠2,∠6'], answerIndex:0 },
+    { id:2, q:'Pilih jawaban: "Sudut-sudut dalam" adalah:', type:'select', options:['∠1,∠2,∠7,∠8','∠3,∠4,∠5,∠6','∠1,∠3,∠5,∠7'], answerIndex:1 },
+    { id:3, q:'Pilih jawaban: "Sudut dalam berseberangan" (pasang pasangan) adalah:', type:'select', options:['∠3 dan ∠5, ∠4 dan ∠6','∠1 dan ∠7, ∠2 dan ∠8','∠1 dan ∠5, ∠2 dan ∠6'], answerIndex:0 },
+    { id:4, q:'Pilih jawaban: "Sudut luar berseberangan" adalah:', type:'select', options:['∠1 dan ∠7, ∠2 dan ∠8','∠3 dan ∠5, ∠4 dan ∠6','∠1 dan ∠5, ∠2 dan ∠6'], answerIndex:0 },
+    { id:5, q:'Pilih jawaban: "Sudut sehadap" (pairs) adalah:', type:'select', options:['∠1 dan ∠5, ∠2 dan ∠6, ∠3 dan ∠7, ∠4 dan ∠8','∠1 dan ∠7, ∠2 dan ∠8','∠3 dan ∠5, ∠4 dan ∠6'], answerIndex:0 }
+  ];
+  resetQuizState(); updateTutorialUI(); drawAll();
+}
+
+/* wire presets */
+preset1.onclick = presetPart1;
+preset2.onclick = presetPart2;
+
+/* draw lines and intersections */
+function drawScenarioLines(){
+  if(!scenario) return;
+  ctx.save();
+  ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.18)';
+  scenario.lines.forEach(L=>{ ctx.beginPath(); ctx.moveTo(L.a.x,L.a.y); ctx.lineTo(L.b.x,L.b.y); ctx.stroke(); });
+  // draw intersections markers (if provided)
+  if(scenario.type === 'part1'){
+    scenario.intersections.forEach((p,i)=>{ ctx.beginPath(); ctx.arc(p.x,p.y,6,0,Math.PI*2); ctx.fillStyle='rgba(255,160,50,0.95)'; ctx.fill(); ctx.fillStyle='#000'; ctx.font='bold 14px Arial'; ctx.fillText(scenario.labels[i]||('P'+(i+1)), p.x+8, p.y-8); });
+  } else if(scenario.type === 'part2'){
+    // draw labels for 1..8 near respective arc midpoints (we already set busur names)
+    scenario.intersections.forEach((p,i)=>{
+      // top intersection: label 1..4, bottom 5..8 are on busurs
+    });
+  }
+  ctx.restore();
+}
+
+/* -------------------- Quiz state & progress -------------- */
+let quizState = { currentIdx:0, answers:[], correctFlags:[] };
+function resetQuizState(){
+  if(!scenario || !scenario.questions) return;
+  quizState = { currentIdx:0, answers:[], correctFlags: Array(scenario.questions.length).fill(false) };
+  // keep progress updated
+  updateProgress();
+}
+
+/* progress computed as (correct answers / total questions)*100 */
+function updateProgress(){
+  if(!scenario || !scenario.questions) { progressBar.style.width = '0%'; progressText.textContent = 'Progres Latihan: 0%'; return; }
+  const tot = scenario.questions.length;
+  const correct = quizState.correctFlags.filter(Boolean).length;
+  const pct = Math.round((correct / tot) * 100);
+  progressBar.style.width = pct + '%';
+  progressText.textContent = `Progres Latihan: ${pct}%`;
+}
+
+/* -------------------- Tutorial UI & question handling -------------- */
+function updateTutorialUI(){
+  // show/hide preset row & tutorial panel depending on mode
+  if(currentMode === 'free'){
+    presetRow.style.display = 'none';
+    tutorialSection.style.display = 'none';
+  } else {
+    presetRow.style.display = 'flex';
+    tutorialSection.style.display = 'block';
+  }
+
+  if(!scenario){ instructions.innerHTML = '<i>Pilih preset latihan (Part 1 atau Part 2) untuk memulai.</i>'; quizSection.innerHTML = ''; updateProgress(); renderKesimpulan(); return; }
+
+  // build UI for current question(s): show several guided questions (we show current index or whole list for clarity)
+  instructions.innerHTML = `<b>${scenario.type === 'part1' ? 'Part 1' : 'Part 2'}</b> — Ikuti soal di bawah untuk sampai ke kesimpulan.`;
+
+  // show all questions as a guided list so user can answer in any order; mark answered
+  let html = '';
+  scenario.questions.forEach((q, idx)=>{
+    const done = quizState.correctFlags[idx] ? '✅' : '';
+    html += `<div style="margin-bottom:8px;padding:8px;border-radius:6px;background:rgba(255,255,255,0.03)"><strong>Soal ${idx+1} ${done}</strong><div style="margin-top:6px">${q.q || q.text}</div>`;
+    if(q.type === 'select' || q.type === 'multiple' || q.type === 'choice'){
+      html += `<div style="margin-top:6px">`;
+      html += `<select id="ans_${idx}">`;
+      html += `<option value="">-- Pilih jawaban --</option>`;
+      q.options.forEach((opt,i)=> html += `<option value="${i}">${opt}</option>`);
+      html += `</select> <button class="small" onclick="checkQuestion(${idx})">Periksa</button>`;
+      html += `</div>`;
+    } else if(q.type === 'boolean'){
+      html += `<div style="margin-top:6px"><button class="small" onclick="submitBoolean(${idx}, true)">Ya</button> <button class="small" onclick="submitBoolean(${idx}, false)">Tidak</button></div>`;
+    } else if(q.type === 'text'){
+      html += `<div style="margin-top:6px"><input id="ans_txt_${idx}" style="width:100%;padding:6px;border-radius:6px;border:none"> <div style="margin-top:6px"><button class="small" onclick="checkText(${idx})">Simpan Kesimpulan</button></div></div>`;
+    }
+    html += `</div>`;
+  });
+  quizSection.innerHTML = html;
+  updateProgress();
+  renderKesimpulan();
+}
+
+/* question checkers */
+function checkQuestion(idx){
+  if(!scenario) return;
+  const q = scenario.questions[idx];
+  const sel = document.getElementById(`ans_${idx}`);
+  if(!sel) return;
+  const val = sel.value;
+  if(val === ''){
+    giveFeedback('Pilih jawaban dulu.', false); return;
+  }
+  const chosen = parseInt(val,10);
+  if(q.answerIndex !== undefined && chosen === q.answerIndex){
+    quizState.correctFlags[idx] = true;
+    giveFeedback('Jawaban benar.', true);
+    // if this question is a classification that yields a conclusion, save it
+    if(scenario.type === 'part2'){
+      // map question to conclusion summaries based on idx
+      const mapSummaries = [
+        {title:'Sudut luar', summary:'∠1, ∠2, ∠7, ∠8'},
+        {title:'Sudut dalam', summary:'∠3, ∠4, ∠5, ∠6'},
+        {title:'Sudut dalam berseberangan', summary:'∠3 dan ∠5; ∠4 dan ∠6'},
+        {title:'Sudut luar berseberangan', summary:'∠1 dan ∠7; ∠2 dan ∠8'},
+        {title:'Sudut sehadap', summary:'∠1 dan ∠5; ∠2 dan ∠6; ∠3 dan ∠7; ∠4 dan ∠8'}
+      ];
+      const obj = mapSummaries[idx];
+      addKesimpulan({ part:'Part 2', title:obj.title, summary:obj.summary, time:new Date().toISOString() });
+    } else if(scenario.type === 'part1'){
+      // basic saving: if q asks classification (index 3 or 4) save
+      if(q.type === 'choice' || q.type === 'text'){
+        addKesimpulan({ part:'Part 1', title:q.text || q.q || 'Kesimpulan', summary:q.options ? q.options[q.answerIndex] : (q.answerText||''), time:new Date().toISOString() });
+      }
+    }
+  } else {
+    quizState.correctFlags[idx] = false;
+    giveFeedback('Jawaban belum tepat. Coba lagi.', false);
+  }
+  updateProgress(); updateTutorialUI();
+}
+
+function submitBoolean(idx, val){
+  const q = scenario.questions[idx];
+  // heuristic: for part1 question 3 (equality) we check measured angles
+  if(scenario.type === 'part1' && q && q.id === 3){
+    if(busurs.length >= 2){
+      const angA = busurs[0].angleBetween(), angB = busurs[1].angleBetween();
+      const diff = Math.abs(angA-angB);
+      const equal = diff < 3;
+      if(equal === val){
+        quizState.correctFlags[idx] = true;
+        giveFeedback('Benar.', true);
+        addKesimpulan({ part:'Part 1', title:'Perbandingan ∠A & ∠B', summary:`∠A ≈ ${angA.toFixed(1)}°, ∠B ≈ ${angB.toFixed(1)}°`, time:new Date().toISOString() });
+      } else giveFeedback('Jawaban tidak sesuai pengukuran. Coba perbaiki busur.', false);
+    } else giveFeedback('Perlu 2 busur terpasang untuk memeriksa.', false);
+  } else {
+    // generic
+    quizState.correctFlags[idx] = true;
+    giveFeedback('Jawaban dicatat.', true);
+  }
+  updateProgress(); updateTutorialUI();
+}
+
+function checkText(idx){
+  const el = document.getElementById(`ans_txt_${idx}`);
+  if(!el) return;
+  const txt = el.value.trim();
+  if(txt.length < 3){ giveFeedback('Tulis kesimpulan singkat minimal 3 huruf.', false); return; }
+  quizState.correctFlags[idx] = true;
+  // save
+  addKesimpulan({ part: scenario.type === 'part1' ? 'Part 1' : 'Part 2', title:'Kesimpulan Teks', summary:txt, time:new Date().toISOString() });
+  giveFeedback('Kesimpulan tersimpan.', true);
+  updateProgress(); updateTutorialUI();
+}
+
+/* -------------------- Mode toggles & auto mobile detection -------------- */
+btnFreeMode.onclick = ()=>{
+  currentMode = 'free';
+  btnFreeMode.classList.add('active'); btnTutorial.classList.remove('active');
+  presetRow.style.display = 'none'; tutorialSection.style.display='none';
+  drawAll();
+};
+btnTutorial.onclick = ()=>{
+  currentMode = 'tutorial';
+  btnTutorial.classList.add('active'); btnFreeMode.classList.remove('active');
+  presetRow.style.display = 'flex'; tutorialSection.style.display='block';
+  updateTutorialUI(); drawAll();
+};
+
+function detectMobileMode(){
+  const isMobile = window.innerWidth <= 768;
+  if(isMobile !== mobileMode){
+    mobileMode = isMobile;
+    if(mobileMode){ document.body.classList.add('mobile'); resizeCanvasForMobile(); } else { document.body.classList.remove('mobile'); resetCanvasSize(); }
+    drawAll();
+  }
+}
+window.addEventListener('resize', ()=>detectMobileMode());
+
+/* canvas sizing */
+function resetCanvasSize(){ canvas.width = 900; canvas.height = 600; canvas.style.width=''; canvas.style.height=''; }
+function resizeCanvasForMobile(){ const w = Math.min(window.innerWidth * 0.95, 420); const h = Math.round(w * 0.66); canvas.width = w; canvas.height = h; canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; }
+
+/* -------------------- initialization -------------- */
+rebuildBusurSelect();
+detectMobileMode();
+renderKesimpulan();
+updateTutorialUI();
+drawAll();
+
+/* expose functions for inline onclick */
+window.checkQuestion = checkQuestion;
+window.submitBoolean = submitBoolean;
+window.checkText = checkText;
+window.presetPart1 = presetPart1;
+window.presetPart2 = presetPart2;
+
+</script>
+</body>
+</html>
